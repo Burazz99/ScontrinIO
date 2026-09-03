@@ -63,7 +63,7 @@ Questa è la parte più utile per chi riprende il progetto:
 │   ├── auth.js                # Middleware di autenticazione via X-API-Key
 │   └── receiptLinks.js          # Generazione/verifica dei link firmati a scadenza per i PDF
 ├── server.js                     # Server Express: genera PDF, gestisce webhook RT, chiama ioClient
-├── config.js                      # Dati statici dell'esercente (da sostituire con DB in futuro)
+├── config.js                      # Dati esercente + default personalizzazione scontrino (aliquota IVA, pagamento)
 ├── .env.example                     # Template variabili d'ambiente (IO_API_KEY, POS_API_KEY, RECEIPT_LINK_SECRET, ecc.)
 ├── ONEPAGER.md                        # Sintesi per presentare il progetto a chi non ha ancora letto il codice
 ├── package.json
@@ -238,6 +238,42 @@ npm test
 Copre: formati di Codice Fiscale/Partita IVA validi e invalidi, tutti i limiti del carrello (prezzo, quantità, lunghezza nome, numero di articoli), generazione/verifica dei token firmati (scadenza, firma manomessa, path traversal nel filename, assenza di `RECEIPT_LINK_SECRET`).
 
 **Cosa NON è coperto da test automatici** (testato solo manualmente, vedi sezioni 8-11): le chiamate reali a `lib/ioClient.js` (serve un mock HTTP o le credenziali sandbox), il rate limiting (richiede il tempo reale che passa), e i flussi end-to-end su `server.js`. Se si continua il progetto, questi sono i prossimi candidati per test automatici (es. con `supertest` per le rotte Express e `nock` per mockare le chiamate a App IO).
+
+## 13. Personalizzazione dello scontrino (aliquote IVA, pagamento, campi liberi)
+
+Lo scontrino non ha più valori fissi nel codice: aliquota IVA, metodo di pagamento e operatore sono configurabili, e c'è una sezione di **campi completamente liberi** per qualsiasi altra informazione (numero tavolo, note, riferimento ordine, ecc.) — pensata per non dover più toccare il codice ogni volta che serve stampare un'informazione in più.
+
+### Aliquote IVA multiple (per articolo, non una sola fissa)
+Ogni articolo può avere una propria `aliquotaIva` (percentuale, es. `10`, `22`). Se non specificata, si usa `impostazioniScontrino.aliquotaIvaDefault` in `config.js` (default: `15`). Il "Riepilogo IVA" sul PDF stampa una riga separata di imponibile/imposta per ogni aliquota effettivamente usata nello scontrino.
+
+- Da `/api/cassa/emetti`: `items: [{ name, price, qty, aliquotaIva }]`
+- Dal webhook RT: `<Articolo><AliquotaIva>10</AliquotaIva></Articolo>` (opzionale)
+
+### Metodo di pagamento
+Testo libero (non un enum fisso), fino a 30 caratteri — così puoi usare `"CONTANTE"`, `"CARTA"`, `"SATISPAY"`, `"BUONI PASTO"` o qualsiasi altra dicitura. Se omesso, si usa `impostazioniScontrino.metodoPagamentoDefault` (default: `"CONTANTE"`).
+
+- Da `/api/cassa/emetti`: campo `metodoPagamento` nel body
+- Dal webhook RT: elemento `<MetodoPagamento>` (opzionale)
+
+### Campi personalizzati liberi (etichetta + valore)
+Un array di `{ etichetta, valore }` stampato in una sezione dedicata dello scontrino, sopra la nota fiscale finale. Non c'è un elenco fisso di campi ammessi: puoi mandare qualsiasi etichetta (max 40 caratteri) con qualsiasi valore (max 200 caratteri), fino a un massimo di 20 campi per scontrino — è il modo per aggiungere "quasi infiniti" valori senza modificare `generaScontrinoPDF`.
+
+- Da `/api/cassa/emetti`: `campiPersonalizzati: [{ etichetta, valore }]`
+- Dal webhook RT:
+  ```xml
+  <CampiPersonalizzati>
+    <Campo><Etichetta>Tavolo</Etichetta><Valore>12</Valore></Campo>
+  </CampiPersonalizzati>
+  ```
+
+### Operatore
+Campo `operatore` (opzionale, sia da cassa che implicitamente disponibile per il webhook), stampato accanto al numero documento. Default: `impostazioniScontrino.operatoreDefault` (`"01"`).
+
+### Se vuoi aggiungere ANCORA altro
+Prima di aggiungere un nuovo campo "fisso" alla struttura dati, valuta se basta un campo personalizzato (etichetta/valore) — evita di dover toccare `generaScontrinoPDF`, `lib/validation.js` e i due endpoint ogni volta. Riservalo a un campo dedicato solo se serve un comportamento speciale (es. va usato nel calcolo di un totale, o richiede la sua stessa validazione specifica) — è il caso, ad esempio, dell'aliquota IVA o del metodo di pagamento.
+
+### Nota sull'interfaccia cassa
+Questi campi sono oggi supportati solo lato backend/API — la UI (`public/index.html`/`script.js`) non ha ancora controlli per inserirli manualmente. Se servono anche dall'interfaccia cassa, vanno aggiunti dei campi al form (selezione aliquota per prodotto, un menu a tendina per il metodo di pagamento, un'area per campi liberi) che poi il frontend invia nel body della richiesta a `/api/cassa/emetti`, esattamente con la stessa struttura già validata dal backend.
 
 ## 7. Contesto business
 

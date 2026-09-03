@@ -72,6 +72,28 @@ X-API-Key: {{rtApiKey}}
 
 
 ### =========================================================
+### 5b. PERSONALIZZAZIONE — aliquote IVA multiple, pagamento e campi liberi
+### Risposta attesa: 200. Apri il pdfUrl restituito per vedere il risultato
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [
+    { "name": "Caffè Espresso", "price": 1.20, "qty": 2, "aliquotaIva": 10 },
+    { "name": "Libro Ricette", "price": 15.00, "qty": 1, "aliquotaIva": 4 }
+  ],
+  "metodoPagamento": "CARTA DI CREDITO",
+  "campiPersonalizzati": [
+    { "etichetta": "Tavolo", "valore": "12" },
+    { "etichetta": "Cameriere", "valore": "Marco" }
+  ],
+  "operatore": "Marco"
+}
+
+
+### =========================================================
 ### 5. VALIDAZIONE — Codice Fiscale con formato palesemente sbagliato
 ### Risposta attesa: 400 "Codice Fiscale non valido..."
 POST {{baseUrl}}/api/cassa/emetti

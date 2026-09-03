@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const xml2js = require('xml2js');
 const rateLimit = require('express-rate-limit');
-const { datiEsercente } = require('./config');
+const { datiEsercente, impostazioniScontrino } = require('./config');
 const ioClient = require('./lib/ioClient');
 const { richiedeApiKey } = require('./lib/auth');
 const receiptLinks = require('./lib/receiptLinks');
@@ -140,7 +140,7 @@ function generaScontrinoPDF(datiScontrino) {
     // --- DATI OPERAZIONE ---
     doc.font('Helvetica').fontSize(7.5);
     doc.text(`Data/Ora: ${dataFormattata}`);
-    doc.text(`Doc. N. ${numeroDocumento}  -  Operatore: 01`);
+    doc.text(`Doc. N. ${numeroDocumento}  -  Operatore: ${datiScontrino.operatore || impostazioniScontrino.operatoreDefault || '01'}`);
     doc.text(`Matricola RT: ${datiScontrino.idRegistratore}`);
 
     doc.moveDown(0.5);
@@ -157,12 +157,15 @@ function generaScontrinoPDF(datiScontrino) {
     doc.text('IMPORTO', colPrezzoX, doc.y - 9.5, { width: contentWidth - (colPrezzoX - colDescX), align: 'right' });
     doc.moveDown(0.3);
 
-    // --- RAGGRUPPAMENTO ARTICOLI PER QUANTITA' ---
+    // --- RAGGRUPPAMENTO ARTICOLI PER QUANTITA' (e aliquota IVA) ---
     const raggruppati = {};
     datiScontrino.items.forEach(item => {
-      const key = `${item.nome}__${item.prezzo}`;
+      const aliquota = item.aliquotaIva !== undefined && item.aliquotaIva !== null
+        ? item.aliquotaIva
+        : impostazioniScontrino.aliquotaIvaDefault;
+      const key = `${item.nome}__${item.prezzo}__${aliquota}`;
       if (!raggruppati[key]) {
-        raggruppati[key] = { nome: item.nome, prezzoUnitario: item.prezzo, qty: 0 };
+        raggruppati[key] = { nome: item.nome, prezzoUnitario: item.prezzo, aliquotaIva: aliquota, qty: 0 };
       }
       raggruppati[key].qty += 1;
     });
@@ -181,7 +184,11 @@ function generaScontrinoPDF(datiScontrino) {
 
       if (item.qty > 1) {
         doc.font('Helvetica').fontSize(6.5).fillColor('#555555')
-          .text(`  (€ ${item.prezzoUnitario.toFixed(2)} x ${item.qty})`, colDescX, yAfterName)
+          .text(`  (€ ${item.prezzoUnitario.toFixed(2)} x ${item.qty}, IVA ${item.aliquotaIva}%)`, colDescX, yAfterName)
+          .fillColor('#000000').fontSize(7.5);
+      } else {
+        doc.font('Helvetica').fontSize(6.5).fillColor('#555555')
+          .text(`  (IVA ${item.aliquotaIva}%)`, colDescX, yAfterName)
           .fillColor('#000000').fontSize(7.5);
       }
       doc.moveDown(0.15);
@@ -191,17 +198,29 @@ function generaScontrinoPDF(datiScontrino) {
     drawDashedLine(doc, doc.y, contentWidth);
     doc.moveDown(0.4);
 
-    // --- RIEPILOGO IVA (stima aliquota unica, coerente con l'interfaccia cassa) ---
-    const aliquotaIva = 0.15;
-    const imponibile = totale / (1 + aliquotaIva);
-    const imposta = totale - imponibile;
+    // --- RIEPILOGO IVA (una riga per ogni aliquota effettivamente usata) ---
+    const riepilogoPerAliquota = {};
+    Object.values(raggruppati).forEach(item => {
+      const importoRiga = item.prezzoUnitario * item.qty;
+      const aliquotaFrazione = item.aliquotaIva / 100;
+      const imponibileRiga = aliquotaFrazione > 0 ? importoRiga / (1 + aliquotaFrazione) : importoRiga;
+      const impostaRiga = importoRiga - imponibileRiga;
+      if (!riepilogoPerAliquota[item.aliquotaIva]) {
+        riepilogoPerAliquota[item.aliquotaIva] = { imponibile: 0, imposta: 0 };
+      }
+      riepilogoPerAliquota[item.aliquotaIva].imponibile += imponibileRiga;
+      riepilogoPerAliquota[item.aliquotaIva].imposta += impostaRiga;
+    });
 
     doc.font('Helvetica').fontSize(7.5);
     doc.text('Riepilogo IVA', colDescX, doc.y);
-    doc.text('Imponibile', colDescX, doc.y, { continued: true, width: colPrezzoX - colDescX });
-    doc.text(`€ ${imponibile.toFixed(2)}`, { align: 'right' });
-    doc.text('Imposta (IVA 15%)', colDescX, doc.y, { continued: true, width: colPrezzoX - colDescX });
-    doc.text(`€ ${imposta.toFixed(2)}`, { align: 'right' });
+    Object.keys(riepilogoPerAliquota).sort((a, b) => a - b).forEach(aliquota => {
+      const { imponibile, imposta } = riepilogoPerAliquota[aliquota];
+      doc.text(`Imponibile (IVA ${aliquota}%)`, colDescX, doc.y, { continued: true, width: colPrezzoX - colDescX });
+      doc.text(`€ ${imponibile.toFixed(2)}`, { align: 'right' });
+      doc.text(`Imposta (IVA ${aliquota}%)`, colDescX, doc.y, { continued: true, width: colPrezzoX - colDescX });
+      doc.text(`€ ${imposta.toFixed(2)}`, { align: 'right' });
+    });
 
     doc.moveDown(0.4);
     drawDashedLine(doc, doc.y, contentWidth);
@@ -214,7 +233,21 @@ function generaScontrinoPDF(datiScontrino) {
 
     doc.moveDown(0.3);
     doc.font('Helvetica').fontSize(7.5);
-    doc.text('Pagamento: CONTANTE', { align: 'left' });
+    const metodoPagamento = datiScontrino.metodoPagamento || impostazioniScontrino.metodoPagamentoDefault;
+    doc.text(`Pagamento: ${metodoPagamento}`, { align: 'left' });
+
+    // --- CAMPI PERSONALIZZATI (etichetta/valore liberi, es. tavolo, note, riferimento ordine) ---
+    if (Array.isArray(datiScontrino.campiPersonalizzati) && datiScontrino.campiPersonalizzati.length > 0) {
+      doc.moveDown(0.4);
+      drawDashedLine(doc, doc.y, contentWidth);
+      doc.moveDown(0.4);
+      doc.font('Helvetica').fontSize(7.5);
+      datiScontrino.campiPersonalizzati.forEach(campo => {
+        doc.text(`${campo.etichetta}: `, colDescX, doc.y, { continued: true });
+        doc.font('Helvetica-Bold').text(campo.valore);
+        doc.font('Helvetica');
+      });
+    }
 
     doc.moveDown(0.5);
     drawDashedLine(doc, doc.y, contentWidth);
@@ -276,7 +309,7 @@ async function generaScontrinoELink(datiScontrino) {
 
 // --- 2. API DELLA CASSA (Riceve comando dall'interfaccia) ---
 app.post('/api/cassa/emetti', limiteEmissioneCassa, richiedeApiKey('POS_API_KEY'), async (req, res) => {
-  const { codiceFiscale, items } = req.body;
+  const { codiceFiscale, items, metodoPagamento, campiPersonalizzati, operatore } = req.body;
 
   if (!codiceFiscale) {
     return res.status(400).json({ success: false, error: 'Codice Fiscale mancante' });
@@ -288,14 +321,22 @@ app.post('/api/cassa/emetti', limiteEmissioneCassa, richiedeApiKey('POS_API_KEY'
   if (erroreCarrello) {
     return res.status(400).json({ success: false, error: erroreCarrello });
   }
+  if (metodoPagamento !== undefined && !validation.validaMetodoPagamento(metodoPagamento)) {
+    return res.status(400).json({ success: false, error: `Metodo di pagamento non valido (stringa non vuota, max ${validation.LIMITI.MAX_LUNGHEZZA_METODO_PAGAMENTO} caratteri)` });
+  }
+  const erroreCampi = validation.validaCampiPersonalizzati(campiPersonalizzati);
+  if (erroreCampi) {
+    return res.status(400).json({ success: false, error: erroreCampi });
+  }
 
-  // Converte gli articoli del carrello (name/price/qty) nel formato atteso dal PDF (nome/prezzo),
-  // espandendo per quantità così ogni riga del carrello genera una o più righe di scontrino
+  // Converte gli articoli del carrello (name/price/qty/aliquotaIva) nel formato
+  // atteso dal PDF (nome/prezzo/aliquotaIva), espandendo per quantità così ogni
+  // riga del carrello genera una o più righe di scontrino
   const articoliScontrino = [];
   items.forEach(item => {
     const qty = item.qty && item.qty > 0 ? item.qty : 1;
     for (let i = 0; i < qty; i++) {
-      articoliScontrino.push({ nome: item.name, prezzo: item.price });
+      articoliScontrino.push({ nome: item.name, prezzo: item.price, aliquotaIva: item.aliquotaIva });
     }
   });
 
@@ -304,7 +345,10 @@ app.post('/api/cassa/emetti', limiteEmissioneCassa, richiedeApiKey('POS_API_KEY'
   const datiScontrino = {
     ...datiEsercente,
     data: new Date().toLocaleString('it-IT'),
-    items: articoliScontrino
+    items: articoliScontrino,
+    metodoPagamento,
+    campiPersonalizzati,
+    operatore
   };
 
   try {
@@ -364,8 +408,13 @@ app.post('/api/cassa/emetti', limiteEmissioneCassa, richiedeApiKey('POS_API_KEY'
 //       <Descrizione>Caffè Espresso</Descrizione>
 //       <Quantita>2</Quantita>
 //       <PrezzoUnitario>1.20</PrezzoUnitario>
+//       <AliquotaIva>10</AliquotaIva>   <!-- opzionale, percentuale. Default: config.js -->
 //     </Articolo>
 //   </Articoli>
+//   <MetodoPagamento>CARTA</MetodoPagamento>  <!-- opzionale. Default: config.js -->
+//   <CampiPersonalizzati>                      <!-- opzionale, testo libero -->
+//     <Campo><Etichetta>Tavolo</Etichetta><Valore>12</Valore></Campo>
+//   </CampiPersonalizzati>
 // </ChiusuraScontrino>
 
 app.post('/api/rt/notifica-chiusura', limiteEmissioneRT, richiedeApiKey('RT_API_KEY'), express.text({ type: ['application/xml', 'text/xml'], limit: '100kb' }), async (req, res) => {
@@ -418,13 +467,32 @@ app.post('/api/rt/notifica-chiusura', limiteEmissioneRT, richiedeApiKey('RT_API_
       }
     }
 
+    // Campi opzionali: metodo di pagamento e campi personalizzati liberi.
+    // xml2js restituisce <Campo> come array solo se ce n'è più di uno.
+    const metodoPagamentoXml = chiusura.MetodoPagamento;
+    if (metodoPagamentoXml !== undefined && !validation.validaMetodoPagamento(metodoPagamentoXml)) {
+      return res.status(400).json({ success: false, error: `MetodoPagamento non valido (stringa non vuota, max ${validation.LIMITI.MAX_LUNGHEZZA_METODO_PAGAMENTO} caratteri)` });
+    }
+
+    let campiPersonalizzati;
+    const campiXml = chiusura.CampiPersonalizzati && chiusura.CampiPersonalizzati.Campo;
+    if (campiXml) {
+      const listaCampi = Array.isArray(campiXml) ? campiXml : [campiXml];
+      campiPersonalizzati = listaCampi.map(c => ({ etichetta: c.Etichetta, valore: c.Valore }));
+      const erroreCampi = validation.validaCampiPersonalizzati(campiPersonalizzati);
+      if (erroreCampi) {
+        return res.status(400).json({ success: false, error: erroreCampi });
+      }
+    }
+
     // Espande gli articoli per quantità, stesso formato usato da generaScontrinoPDF
     const articoliScontrino = [];
     articoliXml.forEach(art => {
       const qty = parseInt(art.Quantita, 10);
       const prezzo = parseFloat(art.PrezzoUnitario);
+      const aliquotaIva = art.AliquotaIva !== undefined ? parseFloat(art.AliquotaIva) : undefined;
       for (let i = 0; i < qty; i++) {
-        articoliScontrino.push({ nome: art.Descrizione, prezzo });
+        articoliScontrino.push({ nome: art.Descrizione, prezzo, aliquotaIva });
       }
     });
 
@@ -439,7 +507,9 @@ app.post('/api/rt/notifica-chiusura', limiteEmissioneRT, richiedeApiKey('RT_API_
       idRegistratore: dispositivoXml.MatricolaRT,
       numeroProgressivo: documentoXml.NumeroProgressivo,
       data: documentoXml.DataOra || new Date().toLocaleString('it-IT'),
-      items: articoliScontrino
+      items: articoliScontrino,
+      metodoPagamento: metodoPagamentoXml,
+      campiPersonalizzati
     };
 
     const { pdfUrlRelativo, pdfUrlAssoluto } = await generaScontrinoELink(datiScontrino);

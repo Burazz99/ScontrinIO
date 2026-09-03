@@ -110,6 +110,93 @@ describe('validaArticoloRT', () => {
   });
 });
 
+describe('validaAliquotaIva', () => {
+  test('accetta percentuali valide, inclusi gli estremi', () => {
+    expect(validation.validaAliquotaIva(0)).toBe(true);
+    expect(validation.validaAliquotaIva(22)).toBe(true);
+    expect(validation.validaAliquotaIva(100)).toBe(true);
+    expect(validation.validaAliquotaIva('10')).toBe(true);
+  });
+
+  test('rifiuta percentuali fuori range o non numeriche', () => {
+    expect(validation.validaAliquotaIva(-1)).toBe(false);
+    expect(validation.validaAliquotaIva(101)).toBe(false);
+    expect(validation.validaAliquotaIva('abc')).toBe(false);
+    expect(validation.validaAliquotaIva(undefined)).toBe(false);
+  });
+});
+
+describe('validaItemsCassa — aliquotaIva opzionale per articolo', () => {
+  test('accetta un articolo con aliquotaIva valida', () => {
+    const items = [{ name: 'Caffè', price: 1.2, qty: 1, aliquotaIva: 10 }];
+    expect(validation.validaItemsCassa(items)).toBeNull();
+  });
+
+  test('accetta un articolo senza aliquotaIva (userà il default)', () => {
+    const items = [{ name: 'Caffè', price: 1.2, qty: 1 }];
+    expect(validation.validaItemsCassa(items)).toBeNull();
+  });
+
+  test('rifiuta aliquotaIva fuori range', () => {
+    const items = [{ name: 'Caffè', price: 1.2, qty: 1, aliquotaIva: 150 }];
+    expect(validation.validaItemsCassa(items)).toMatch(/aliquota iva/i);
+  });
+});
+
+describe('validaMetodoPagamento', () => {
+  test('accetta stringhe non vuote entro il limite', () => {
+    expect(validation.validaMetodoPagamento('CONTANTE')).toBe(true);
+    expect(validation.validaMetodoPagamento('SATISPAY')).toBe(true);
+  });
+
+  test('rifiuta stringa vuota o troppo lunga', () => {
+    expect(validation.validaMetodoPagamento('')).toBe(false);
+    expect(validation.validaMetodoPagamento('x'.repeat(validation.LIMITI.MAX_LUNGHEZZA_METODO_PAGAMENTO + 1))).toBe(false);
+  });
+});
+
+describe('validaCampiPersonalizzati', () => {
+  test('accetta undefined (campo opzionale)', () => {
+    expect(validation.validaCampiPersonalizzati(undefined)).toBeNull();
+  });
+
+  test('accetta un elenco valido di campi', () => {
+    const campi = [{ etichetta: 'Tavolo', valore: '12' }, { etichetta: 'Note', valore: 'Senza zucchero' }];
+    expect(validation.validaCampiPersonalizzati(campi)).toBeNull();
+  });
+
+  test('rifiuta un valore che non è un array', () => {
+    expect(validation.validaCampiPersonalizzati('non un array')).toMatch(/array/i);
+  });
+
+  test('rifiuta troppi campi', () => {
+    const campi = Array.from({ length: validation.LIMITI.MAX_CAMPI_PERSONALIZZATI + 1 }, (_, i) => ({ etichetta: `campo${i}`, valore: 'x' }));
+    expect(validation.validaCampiPersonalizzati(campi)).toMatch(/troppi campi/i);
+  });
+
+  test('rifiuta etichetta vuota o troppo lunga', () => {
+    expect(validation.validaCampiPersonalizzati([{ etichetta: '', valore: 'x' }])).toMatch(/etichetta/i);
+    expect(validation.validaCampiPersonalizzati([{ etichetta: 'x'.repeat(50), valore: 'x' }])).toMatch(/etichetta/i);
+  });
+
+  test('rifiuta valore vuoto o troppo lungo', () => {
+    expect(validation.validaCampiPersonalizzati([{ etichetta: 'Note', valore: '' }])).toMatch(/valore/i);
+    expect(validation.validaCampiPersonalizzati([{ etichetta: 'Note', valore: 'x'.repeat(500) }])).toMatch(/valore/i);
+  });
+});
+
+describe('validaArticoloRT — AliquotaIva opzionale', () => {
+  test('accetta AliquotaIva valida', () => {
+    const articolo = { Descrizione: 'Caffè', Quantita: 1, PrezzoUnitario: 1.2, AliquotaIva: 22 };
+    expect(validation.validaArticoloRT(articolo)).toBeNull();
+  });
+
+  test('rifiuta AliquotaIva fuori range', () => {
+    const articolo = { Descrizione: 'Caffè', Quantita: 1, PrezzoUnitario: 1.2, AliquotaIva: -5 };
+    expect(validation.validaArticoloRT(articolo)).toMatch(/aliquotaiva/i);
+  });
+});
+
 describe('validaEsercenteRT', () => {
   const esercenteValido = {
     RagioneSociale: 'BAR TEST',

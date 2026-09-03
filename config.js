@@ -28,4 +28,13 @@ const datiEsercente = {
   idRegistratore: 'RT99AZ881234'
 };
 
-module.exports = { datiEsercente };
+// Valori di default usati quando la cassa (o il webhook RT) non specifica
+// esplicitamente un'aliquota IVA o un metodo di pagamento per uno scontrino/
+// articolo. Personalizzabili senza toccare la logica di generazione del PDF.
+const impostazioniScontrino = {
+  aliquotaIvaDefault: 15, // percentuale, es. 15 = 15%. Aliquote italiane comuni: 4, 5, 10, 22
+  metodoPagamentoDefault: 'CONTANTE',
+  operatoreDefault: '01'
+};
+
+module.exports = { datiEsercente, impostazioniScontrino };
