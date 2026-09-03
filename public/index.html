@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScontrinIO — Terminale POS Digitale</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Titillium+Web:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <!-- Remixicon -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <!-- CSS Esterno -->
+  <link rel="stylesheet" href="style.css">
+  <!-- JS Esterno -->
+  <script src="script.js" defer></script>
+</head>
+<body>
+
+  <!-- BARRA SUPERIORE -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-logo"><i class="ri-receipt-line"></i></div>
+      <div class="brand-title">ScontrinIO</div>
+      <span class="brand-badge">POS PA Compliant</span>
+    </div>
+    <div class="header-actions">
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>App IO API Sandbox Connected</span>
+      </div>
+      <div><i class="ri-store-2-line"></i> Cassa #01 — Farmacia / Minimarket</div>
+    </div>
+  </header>
+
+  <!-- CONTENITORE PRINCIPALE -->
+  <main class="app-container">
+    
+    <!-- CATALOGO PRODOTTI -->
+    <section class="catalog-section">
+      <div class="catalog-header">
+        <div class="search-box">
+          <i class="ri-search-line"></i>
+          <input type="text" id="search-input" class="search-input" placeholder="Cerca prodotto o scansiona codice a barre...">
+        </div>
+      </div>
+
+      <!-- BARRA CATEGORIE -->
+      <div class="categories-bar">
+        <button class="category-chip active" type="button"><i class="ri-apps-line"></i> Tutti i Prodotti</button>
+        <button class="category-chip" type="button"><i class="ri-capsule-line"></i> Farmaci & Salute</button>
+        <button class="category-chip" type="button"><i class="ri-shopping-basket-line"></i> Alimentari</button>
+        <button class="category-chip" type="button"><i class="ri-cup-line"></i> Bar & Ristoro</button>
+        <button class="category-chip" type="button"><i class="ri-service-line"></i> Servizi P.A.</button>
+      </div>
+
+      <!-- GRIGLIA PRODOTTI -->
+      <div class="products-grid">
+        <div class="product-card" onclick="addToCart('Tachipirina 1000mg', 7.50)">
+          <div class="product-icon"><i class="ri-capsule-fill"></i></div>
+          <div class="product-info">
+            <h4>Tachipirina 1000mg</h4>
+            <span>Confezione 16 cpr</span>
+          </div>
+          <div class="product-bottom">
+            <span class="product-price">€ 7.50</span>
+            <button class="add-btn" type="button"><i class="ri-add-line"></i></button>
+          </div>
+        </div>
+
+        <div class="product-card" onclick="addToCart('Caffè Espresso', 1.20)">
+          <div class="product-icon"><i class="ri-cup-fill"></i></div>
+          <div class="product-info">
+            <h4>Caffè Espresso</h4>
+            <span>Miscela Arabica</span>
+          </div>
+          <div class="product-bottom">
+            <span class="product-price">€ 1.20</span>
+            <button class="add-btn" type="button"><i class="ri-add-line"></i></button>
+          </div>
+        </div>
+
+        <div class="product-card" onclick="addToCart('Acqua Minerale 1.5L', 0.60)">
+          <div class="product-icon"><i class="ri-goblet-fill"></i></div>
+          <div class="product-info">
+            <h4>Acqua Minerale 1.5L</h4>
+            <span>Naturale</span>
+          </div>
+          <div class="product-bottom">
+            <span class="product-price">€ 0.60</span>
+            <button class="add-btn" type="button"><i class="ri-add-line"></i></button>
+          </div>
+        </div>
+
+        <div class="product-card" onclick="addToCart('Integratore Multivitaminico', 14.90)">
+          <div class="product-icon"><i class="ri-health-book-fill"></i></div>
+          <div class="product-info">
+            <h4>Integratore Vitamine</h4>
+            <span>30 compresse</span>
+          </div>
+          <div class="product-bottom">
+            <span class="product-price">€ 14.90</span>
+            <button class="add-btn" type="button"><i class="ri-add-line"></i></button>
+          </div>
+        </div>
+
+        <div class="product-card" onclick="addToCart('Ticket Parcheggio P.A.', 3.00)">
+          <div class="product-icon"><i class="ri-car-fill"></i></div>
+          <div class="product-info">
+            <h4>Parcheggio 2 Ore</h4>
+            <span>Zona Blu Comunale</span>
+          </div>
+          <div class="product-bottom">
+            <span class="product-price">€ 3.00</span>
+            <button class="add-btn" type="button"><i class="ri-add-line"></i></button>
+          </div>
+        </div>
+
+        <div class="product-card" onclick="addToCart('Mascherine FFP2 (5x)', 4.50)">
+          <div class="product-icon"><i class="ri-shield-cross-fill"></i></div>
+          <div class="product-info">
+            <h4>Mascherine FFP2</h4>
+            <span>Pack 5 pezzi</span>
+          </div>
+          <div class="product-bottom">
+            <span class="product-price">€ 4.50</span>
+            <button class="add-btn" type="button"><i class="ri-add-line"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE RIEPILOGO SCONTRINO -->
+    <section class="receipt-section">
+      <div class="receipt-header">
+        <h3>
+          <span><i class="ri-file-text-line"></i> Documento Commerciale</span>
+          <button class="clear-btn" type="button" onclick="clearCart()"><i class="ri-delete-bin-line"></i> Svuota</button>
+        </h3>
+      </div>
+
+      <div class="receipt-items" id="cart-items"></div>
+
+      <div class="receipt-footer">
+        <div class="summary-row">
+          <span>Subtotale (IVA inclusa)</span>
+          <span id="subtotal">€ 0.00</span>
+        </div>
+        <div class="summary-row">
+          <span>IVA stimata (10% / 22%)</span>
+          <span id="vat-total">€ 0.00</span>
+        </div>
+        <div class="summary-row total">
+          <span>TOTALE DOVUTO</span>
+          <span id="grand-total">€ 0.00</span>
+        </div>
+
+        <div class="app-io-box">
+          <div class="app-io-title">
+            <i class="ri-smartphone-line"></i> Invio Digitale App IO (ScontrinIO)
+          </div>
+          <div class="cf-input-group">
+            <input type="text" id="fiscal-code" class="cf-input" placeholder="RSSMRA80A01H501U" maxlength="16">
+            <button class="scan-btn" type="button" title="Simula scansione Tessera Sanitaria" onclick="simulateScan()"><i class="ri-qr-scan-line"></i></button>
+          </div>
+        </div>
+
+        <button class="send-io-btn" type="button" onclick="sendReceiptToAppIO()">
+          <i class="ri-send-plane-fill"></i> EMETTI SCONTRINIO SU APP IO
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- NOTIFICA TOAST -->
+  <div class="toast-modal" id="toast">
+    <i class="ri-checkbox-circle-fill" style="font-size: 24px;"></i>
+    <div>
+      <h4 style="font-size: 14px; font-weight: 700;">Scontrino Inviato su App IO!</h4>
+      <p style="font-size: 12px; opacity: 0.9;">Documento Commerciale recapitato al Codice Fiscale inserito.</p>
+    </div>
+  </div>
+
+</body>
+</html>

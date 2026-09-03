@@ -1,0 +1,233 @@
+{
+  "info": {
+    "name": "ScontrinIO — Test",
+    "description": "Collection di test per il PoC ScontrinIO: emissione scontrino, autenticazione, validazione input, webhook RT, link ai PDF e diagnostica App IO. Imposta le variabili di collection (baseUrl, posApiKey, rtApiKey) prima di eseguire le richieste.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "posApiKey", "value": "INCOLLA_QUI_LA_TUA_POS_API_KEY" },
+    { "key": "rtApiKey", "value": "INCOLLA_QUI_LA_TUA_RT_API_KEY" },
+    { "key": "cfTest", "value": "AAAAAA00A00A000A" }
+  ],
+  "item": [
+    {
+      "name": "1. Cassa",
+      "item": [
+        {
+          "name": "Emissione valida (200 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{posApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [\n    { \"name\": \"Caffè Espresso\", \"price\": 1.20, \"qty\": 2 },\n    { \"name\": \"Cornetto\", \"price\": 1.50, \"qty\": 1 }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "Senza X-API-Key (401 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [ { \"name\": \"Caffè\", \"price\": 1.20, \"qty\": 1 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "X-API-Key errata (401 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "chiave-sicuramente-sbagliata" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [ { \"name\": \"Caffè\", \"price\": 1.20, \"qty\": 1 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "Chiave RT usata qui (401 atteso — chiavi isolate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{rtApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [ { \"name\": \"Caffè\", \"price\": 1.20, \"qty\": 1 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Validazione input",
+      "item": [
+        {
+          "name": "Codice Fiscale non valido (400 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{posApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"CIAO123\",\n  \"items\": [ { \"name\": \"Caffè\", \"price\": 1.20, \"qty\": 1 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "Prezzo fuori range (400 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{posApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [ { \"name\": \"Caffè\", \"price\": 999999, \"qty\": 1 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "Quantità negativa (400 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{posApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [ { \"name\": \"Caffè\", \"price\": 1.20, \"qty\": -5 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "Nome articolo vuoto (400 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{posApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": [ { \"name\": \"\", \"price\": 1.20, \"qty\": 1 } ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        },
+        {
+          "name": "Carrello vuoto (400 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{posApiKey}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"codiceFiscale\": \"{{cfTest}}\",\n  \"items\": []\n}" },
+            "url": { "raw": "{{baseUrl}}/api/cassa/emetti", "host": ["{{baseUrl}}"], "path": ["api", "cassa", "emetti"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Webhook RT",
+      "item": [
+        {
+          "name": "Payload valido (200 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/xml" },
+              { "key": "X-API-Key", "value": "{{rtApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<ChiusuraScontrino>\n  <Esercente>\n    <RagioneSociale>BAR PASTICCERIA ROMA</RagioneSociale>\n    <Indirizzo>Via Roma, 12 - 00100 Roma (RM)</Indirizzo>\n    <PartitaIva>12345678901</PartitaIva>\n    <Telefono>06 1234567</Telefono>\n  </Esercente>\n  <Dispositivo>\n    <MatricolaRT>RT99AZ881234</MatricolaRT>\n  </Dispositivo>\n  <Documento>\n    <NumeroProgressivo>4521</NumeroProgressivo>\n    <DataOra>02/09/2026 10:15:00</DataOra>\n  </Documento>\n  <Cliente>\n    <CodiceFiscale>{{cfTest}}</CodiceFiscale>\n  </Cliente>\n  <Articoli>\n    <Articolo>\n      <Descrizione>Caffè Espresso</Descrizione>\n      <Quantita>2</Quantita>\n      <PrezzoUnitario>1.20</PrezzoUnitario>\n    </Articolo>\n  </Articoli>\n</ChiusuraScontrino>"
+            },
+            "url": { "raw": "{{baseUrl}}/api/rt/notifica-chiusura", "host": ["{{baseUrl}}"], "path": ["api", "rt", "notifica-chiusura"] }
+          }
+        },
+        {
+          "name": "Partita IVA non valida (400 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/xml" },
+              { "key": "X-API-Key", "value": "{{rtApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<ChiusuraScontrino>\n  <Esercente>\n    <RagioneSociale>BAR TEST</RagioneSociale>\n    <Indirizzo>Via Test 1</Indirizzo>\n    <PartitaIva>123</PartitaIva>\n    <Telefono>000000</Telefono>\n  </Esercente>\n  <Dispositivo>\n    <MatricolaRT>RT000</MatricolaRT>\n  </Dispositivo>\n  <Documento>\n    <NumeroProgressivo>1</NumeroProgressivo>\n    <DataOra>02/09/2026 10:00:00</DataOra>\n  </Documento>\n  <Cliente>\n    <CodiceFiscale>{{cfTest}}</CodiceFiscale>\n  </Cliente>\n  <Articoli>\n    <Articolo>\n      <Descrizione>Caffè</Descrizione>\n      <Quantita>1</Quantita>\n      <PrezzoUnitario>1.20</PrezzoUnitario>\n    </Articolo>\n  </Articoli>\n</ChiusuraScontrino>"
+            },
+            "url": { "raw": "{{baseUrl}}/api/rt/notifica-chiusura", "host": ["{{baseUrl}}"], "path": ["api", "rt", "notifica-chiusura"] }
+          }
+        },
+        {
+          "name": "Senza X-API-Key (401 atteso)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/xml" }],
+            "body": {
+              "mode": "raw",
+              "raw": "<ChiusuraScontrino>\n  <Esercente>\n    <RagioneSociale>BAR TEST</RagioneSociale>\n    <Indirizzo>Via Test 1</Indirizzo>\n    <PartitaIva>12345678901</PartitaIva>\n    <Telefono>000000</Telefono>\n  </Esercente>\n  <Dispositivo>\n    <MatricolaRT>RT000</MatricolaRT>\n  </Dispositivo>\n  <Documento>\n    <NumeroProgressivo>1</NumeroProgressivo>\n    <DataOra>02/09/2026 10:00:00</DataOra>\n  </Documento>\n  <Cliente>\n    <CodiceFiscale>{{cfTest}}</CodiceFiscale>\n  </Cliente>\n  <Articoli>\n    <Articolo>\n      <Descrizione>Caffè</Descrizione>\n      <Quantita>1</Quantita>\n      <PrezzoUnitario>1.20</PrezzoUnitario>\n    </Articolo>\n  </Articoli>\n</ChiusuraScontrino>"
+            },
+            "url": { "raw": "{{baseUrl}}/api/rt/notifica-chiusura", "host": ["{{baseUrl}}"], "path": ["api", "rt", "notifica-chiusura"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Link PDF",
+      "item": [
+        {
+          "name": "Download con token valido (incolla il token dalla risposta di 1.Cassa)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/receipts/INCOLLA_QUI_IL_TOKEN", "host": ["{{baseUrl}}"], "path": ["receipts", "INCOLLA_QUI_IL_TOKEN"] }
+          }
+        },
+        {
+          "name": "Token manomesso/inventato (404 atteso)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/receipts/token.inventato.non.valido", "host": ["{{baseUrl}}"], "path": ["receipts", "token.inventato.non.valido"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Diagnostica App IO",
+      "item": [
+        {
+          "name": "Stato integrazione (reale o simulazione)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-API-Key", "value": "{{posApiKey}}" }],
+            "url": { "raw": "{{baseUrl}}/api/io/status", "host": ["{{baseUrl}}"], "path": ["api", "io", "status"] }
+          }
+        }
+      ]
+    }
+  ]
+}

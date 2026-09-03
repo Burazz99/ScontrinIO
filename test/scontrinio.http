@@ -1,0 +1,273 @@
+### ScontrinIO — Test manuali (VS Code REST Client)
+#
+# Come usarlo:
+# 1. Installa l'estensione VS Code "REST Client" (autore: Huachao Mao)
+# 2. Avvia il server: npm start (con .env configurato, vedi README/HANDOFF)
+# 3. Apri questo file in VS Code: sopra ogni blocco "###" comparirà un link
+#    "Send Request" — cliccalo per eseguire quella richiesta
+# 4. Aggiorna le variabili qui sotto con le chiavi che hai messo nel tuo .env
+#
+# Le richieste sono nello stesso ordine dei test fatti durante lo sviluppo,
+# organizzate per argomento: emissione cassa, autenticazione, validazione
+# input, rate limiting, webhook RT, diagnostica App IO.
+
+@baseUrl = http://localhost:3000
+@posApiKey = INCOLLA_QUI_LA_TUA_POS_API_KEY
+@rtApiKey = INCOLLA_QUI_LA_TUA_RT_API_KEY
+@cfTest = AAAAAA00A00A000A
+
+
+### =========================================================
+### 1. EMISSIONE SCONTRINO (cassa) — caso valido
+### Risposta attesa: 200, con pdfUrl (link firmato a scadenza)
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [
+    { "name": "Caffè Espresso", "price": 1.20, "qty": 2 },
+    { "name": "Cornetto", "price": 1.50, "qty": 1 }
+  ]
+}
+
+
+### =========================================================
+### 2. AUTENTICAZIONE — nessuna X-API-Key
+### Risposta attesa: 401 "API key mancante o non valida"
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [ { "name": "Caffè", "price": 1.20, "qty": 1 } ]
+}
+
+
+### =========================================================
+### 3. AUTENTICAZIONE — X-API-Key errata
+### Risposta attesa: 401
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: chiave-sicuramente-sbagliata
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [ { "name": "Caffè", "price": 1.20, "qty": 1 } ]
+}
+
+
+### =========================================================
+### 4. AUTENTICAZIONE — la chiave RT non deve funzionare qui (chiavi isolate)
+### Risposta attesa: 401
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{rtApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [ { "name": "Caffè", "price": 1.20, "qty": 1 } ]
+}
+
+
+### =========================================================
+### 5. VALIDAZIONE — Codice Fiscale con formato palesemente sbagliato
+### Risposta attesa: 400 "Codice Fiscale non valido..."
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "CIAO123",
+  "items": [ { "name": "Caffè", "price": 1.20, "qty": 1 } ]
+}
+
+
+### =========================================================
+### 6. VALIDAZIONE — prezzo fuori range (troppo alto)
+### Risposta attesa: 400 "Prezzo non valido..."
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [ { "name": "Caffè", "price": 999999, "qty": 1 } ]
+}
+
+
+### =========================================================
+### 7. VALIDAZIONE — quantità negativa
+### Risposta attesa: 400 "Quantità non valida..."
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [ { "name": "Caffè", "price": 1.20, "qty": -5 } ]
+}
+
+
+### =========================================================
+### 8. VALIDAZIONE — nome articolo vuoto
+### Risposta attesa: 400 "Nome articolo non valido..."
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": [ { "name": "", "price": 1.20, "qty": 1 } ]
+}
+
+
+### =========================================================
+### 9. VALIDAZIONE — carrello vuoto
+### Risposta attesa: 400 "Carrello vuoto o non valido"
+POST {{baseUrl}}/api/cassa/emetti
+Content-Type: application/json
+X-API-Key: {{posApiKey}}
+
+{
+  "codiceFiscale": "{{cfTest}}",
+  "items": []
+}
+
+
+### =========================================================
+### 10. WEBHOOK RT — payload valido
+### Risposta attesa: 200, con pdfUrl
+POST {{baseUrl}}/api/rt/notifica-chiusura
+Content-Type: application/xml
+X-API-Key: {{rtApiKey}}
+
+<ChiusuraScontrino>
+  <Esercente>
+    <RagioneSociale>BAR PASTICCERIA ROMA</RagioneSociale>
+    <Indirizzo>Via Roma, 12 - 00100 Roma (RM)</Indirizzo>
+    <PartitaIva>12345678901</PartitaIva>
+    <Telefono>06 1234567</Telefono>
+  </Esercente>
+  <Dispositivo>
+    <MatricolaRT>RT99AZ881234</MatricolaRT>
+  </Dispositivo>
+  <Documento>
+    <NumeroProgressivo>4521</NumeroProgressivo>
+    <DataOra>02/09/2026 10:15:00</DataOra>
+  </Documento>
+  <Cliente>
+    <CodiceFiscale>{{cfTest}}</CodiceFiscale>
+  </Cliente>
+  <Articoli>
+    <Articolo>
+      <Descrizione>Caffè Espresso</Descrizione>
+      <Quantita>2</Quantita>
+      <PrezzoUnitario>1.20</PrezzoUnitario>
+    </Articolo>
+  </Articoli>
+</ChiusuraScontrino>
+
+
+### =========================================================
+### 11. WEBHOOK RT — Partita IVA non valida
+### Risposta attesa: 400 "Partita IVA esercente non valida..."
+POST {{baseUrl}}/api/rt/notifica-chiusura
+Content-Type: application/xml
+X-API-Key: {{rtApiKey}}
+
+<ChiusuraScontrino>
+  <Esercente>
+    <RagioneSociale>BAR TEST</RagioneSociale>
+    <Indirizzo>Via Test 1</Indirizzo>
+    <PartitaIva>123</PartitaIva>
+    <Telefono>000000</Telefono>
+  </Esercente>
+  <Dispositivo>
+    <MatricolaRT>RT000</MatricolaRT>
+  </Dispositivo>
+  <Documento>
+    <NumeroProgressivo>1</NumeroProgressivo>
+    <DataOra>02/09/2026 10:00:00</DataOra>
+  </Documento>
+  <Cliente>
+    <CodiceFiscale>{{cfTest}}</CodiceFiscale>
+  </Cliente>
+  <Articoli>
+    <Articolo>
+      <Descrizione>Caffè</Descrizione>
+      <Quantita>1</Quantita>
+      <PrezzoUnitario>1.20</PrezzoUnitario>
+    </Articolo>
+  </Articoli>
+</ChiusuraScontrino>
+
+
+### =========================================================
+### 12. WEBHOOK RT — senza X-API-Key
+### Risposta attesa: 401
+POST {{baseUrl}}/api/rt/notifica-chiusura
+Content-Type: application/xml
+
+<ChiusuraScontrino>
+  <Esercente>
+    <RagioneSociale>BAR TEST</RagioneSociale>
+    <Indirizzo>Via Test 1</Indirizzo>
+    <PartitaIva>12345678901</PartitaIva>
+    <Telefono>000000</Telefono>
+  </Esercente>
+  <Dispositivo>
+    <MatricolaRT>RT000</MatricolaRT>
+  </Dispositivo>
+  <Documento>
+    <NumeroProgressivo>1</NumeroProgressivo>
+    <DataOra>02/09/2026 10:00:00</DataOra>
+  </Documento>
+  <Cliente>
+    <CodiceFiscale>{{cfTest}}</CodiceFiscale>
+  </Cliente>
+  <Articoli>
+    <Articolo>
+      <Descrizione>Caffè</Descrizione>
+      <Quantita>1</Quantita>
+      <PrezzoUnitario>1.20</PrezzoUnitario>
+    </Articolo>
+  </Articoli>
+</ChiusuraScontrino>
+
+
+### =========================================================
+### 13. DIAGNOSTICA — modalità App IO (reale o simulazione) e info generali
+### Risposta attesa: 200, con modalitaReale true/false
+GET {{baseUrl}}/api/io/status
+X-API-Key: {{posApiKey}}
+
+
+### =========================================================
+### 14. DOWNLOAD PDF TRAMITE LINK FIRMATO
+### Copia il valore di "pdfUrl" dalla risposta della richiesta 1 o 10,
+### incollalo al posto di "/receipts/..." qui sotto, e invia.
+### Risposta attesa: 200, corpo = PDF binario (scaricabile/visualizzabile)
+GET {{baseUrl}}/receipts/INCOLLA_QUI_IL_TOKEN_DALLA_RISPOSTA_PRECEDENTE
+
+
+### =========================================================
+### 15. DOWNLOAD PDF — token manomesso/inventato
+### Risposta attesa: 404 "Firma del link non valida"
+GET {{baseUrl}}/receipts/token.inventato.non.valido
+
+
+### =========================================================
+### NOTA SUL RATE LIMITING (16.)
+### Non testabile comodamente da qui: serve inviare la stessa richiesta
+### più di 20 volte in un minuto. Puoi farlo cliccando "Send Request" più
+### volte di fila sulla richiesta 1, oppure con lo script bash:
+###
+###   for i in $(seq 1 25); do
+###     curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/cassa/emetti \
+###       -H "Content-Type: application/json" -H "X-API-Key: <la tua POS_API_KEY>" \
+###       -d '{"codiceFiscale":"AAAAAA00A00A000A","items":[{"name":"Caffè","price":1.2,"qty":1}]}'
+###   done
+###
+### Le prime 20 risposte devono essere 200, dalla 21esima in poi 429.
