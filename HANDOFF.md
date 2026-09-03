@@ -273,7 +273,13 @@ Campo `operatore` (opzionale, sia da cassa che implicitamente disponibile per il
 Prima di aggiungere un nuovo campo "fisso" alla struttura dati, valuta se basta un campo personalizzato (etichetta/valore) — evita di dover toccare `generaScontrinoPDF`, `lib/validation.js` e i due endpoint ogni volta. Riservalo a un campo dedicato solo se serve un comportamento speciale (es. va usato nel calcolo di un totale, o richiede la sua stessa validazione specifica) — è il caso, ad esempio, dell'aliquota IVA o del metodo di pagamento.
 
 ### Nota sull'interfaccia cassa
-Questi campi sono oggi supportati solo lato backend/API — la UI (`public/index.html`/`script.js`) non ha ancora controlli per inserirli manualmente. Se servono anche dall'interfaccia cassa, vanno aggiunti dei campi al form (selezione aliquota per prodotto, un menu a tendina per il metodo di pagamento, un'area per campi liberi) che poi il frontend invia nel body della richiesta a `/api/cassa/emetti`, esattamente con la stessa struttura già validata dal backend.
+Questi campi sono supportati anche dall'interfaccia cassa (`public/index.html`/`script.js`), non solo da API:
+- ogni riga del carrello ha un **selettore aliquota IVA** (4/5/10/22%), con l'etichetta "IVA stimata" che si aggiorna mostrando le aliquote effettivamente in uso
+- un **selettore metodo di pagamento** (Contante/Carta/Bancomat/Satispay/Altro — "Altro" apre un campo di testo libero)
+- un campo **Operatore**
+- una sezione **campi personalizzati**: pulsante "Aggiungi campo" che crea righe etichetta/valore libere, rimovibili singolarmente
+
+Tutto confluisce nello stesso payload già validato dal backend (sezione 11) — la UI non duplica la validazione, si limita a costruire la richiesta; eventuali errori (es. un campo lasciato vuoto) vengono comunque intercettati e mostrati dal backend.
 
 ## 7. Contesto business
 

@@ -362,6 +362,106 @@ body {
   text-align: right;
 }
 
+.vat-select {
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: white;
+  cursor: pointer;
+}
+
+/* --- DETTAGLI SCONTRINO (pagamento, operatore, campi personalizzati) --- */
+.detail-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.detail-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 110px;
+}
+
+.detail-select,
+.detail-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: inherit;
+  background: white;
+}
+
+.custom-fields-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-fields-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.add-field-btn {
+  background: white;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.add-field-btn:hover {
+  background: var(--primary);
+  color: white;
+}
+
+.custom-field-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.custom-field-row input {
+  flex: 1;
+  padding: 7px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.remove-field-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: white;
+  color: #C0392B;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-field-btn:hover {
+  background: #FDEDEC;
+}
+
 /* FOOTER */
 .receipt-footer {
   padding: 20px 24px;

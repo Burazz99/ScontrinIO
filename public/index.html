@@ -56,7 +56,7 @@
 
       <!-- GRIGLIA PRODOTTI -->
       <div class="products-grid">
-        <div class="product-card" onclick="addToCart('Tachipirina 1000mg', 7.50)">
+        <div class="product-card" onclick="addToCart('Tachipirina 1000mg', 7.50, 10)">
           <div class="product-icon"><i class="ri-capsule-fill"></i></div>
           <div class="product-info">
             <h4>Tachipirina 1000mg</h4>
@@ -68,7 +68,7 @@
           </div>
         </div>
 
-        <div class="product-card" onclick="addToCart('Caffè Espresso', 1.20)">
+        <div class="product-card" onclick="addToCart('Caffè Espresso', 1.20, 22)">
           <div class="product-icon"><i class="ri-cup-fill"></i></div>
           <div class="product-info">
             <h4>Caffè Espresso</h4>
@@ -80,7 +80,7 @@
           </div>
         </div>
 
-        <div class="product-card" onclick="addToCart('Acqua Minerale 1.5L', 0.60)">
+        <div class="product-card" onclick="addToCart('Acqua Minerale 1.5L', 0.60, 22)">
           <div class="product-icon"><i class="ri-goblet-fill"></i></div>
           <div class="product-info">
             <h4>Acqua Minerale 1.5L</h4>
@@ -92,7 +92,7 @@
           </div>
         </div>
 
-        <div class="product-card" onclick="addToCart('Integratore Multivitaminico', 14.90)">
+        <div class="product-card" onclick="addToCart('Integratore Multivitaminico', 14.90, 10)">
           <div class="product-icon"><i class="ri-health-book-fill"></i></div>
           <div class="product-info">
             <h4>Integratore Vitamine</h4>
@@ -104,7 +104,7 @@
           </div>
         </div>
 
-        <div class="product-card" onclick="addToCart('Ticket Parcheggio P.A.', 3.00)">
+        <div class="product-card" onclick="addToCart('Ticket Parcheggio P.A.', 3.00, 22)">
           <div class="product-icon"><i class="ri-car-fill"></i></div>
           <div class="product-info">
             <h4>Parcheggio 2 Ore</h4>
@@ -116,7 +116,7 @@
           </div>
         </div>
 
-        <div class="product-card" onclick="addToCart('Mascherine FFP2 (5x)', 4.50)">
+        <div class="product-card" onclick="addToCart('Mascherine FFP2 (5x)', 4.50, 22)">
           <div class="product-icon"><i class="ri-shield-cross-fill"></i></div>
           <div class="product-info">
             <h4>Mascherine FFP2</h4>
@@ -147,12 +147,43 @@
           <span id="subtotal">€ 0.00</span>
         </div>
         <div class="summary-row">
-          <span>IVA stimata (10% / 22%)</span>
+          <span id="vat-label">IVA stimata</span>
           <span id="vat-total">€ 0.00</span>
         </div>
         <div class="summary-row total">
           <span>TOTALE DOVUTO</span>
           <span id="grand-total">€ 0.00</span>
+        </div>
+
+        <div class="app-io-box">
+          <div class="app-io-title">
+            <i class="ri-percent-line"></i> Dettagli scontrino
+          </div>
+
+          <div class="detail-row">
+            <label class="detail-label" for="payment-method">Metodo di pagamento</label>
+            <select id="payment-method" class="detail-select" onchange="onPaymentMethodChange()">
+              <option value="CONTANTE">Contante</option>
+              <option value="CARTA">Carta</option>
+              <option value="BANCOMAT">Bancomat</option>
+              <option value="SATISPAY">Satispay</option>
+              <option value="ALTRO">Altro...</option>
+            </select>
+            <input type="text" id="payment-method-custom" class="detail-input" placeholder="Specifica metodo" maxlength="30" style="display:none;">
+          </div>
+
+          <div class="detail-row">
+            <label class="detail-label" for="operator-name">Operatore</label>
+            <input type="text" id="operator-name" class="detail-input" placeholder="es. 01, Marco..." maxlength="30">
+          </div>
+
+          <div class="custom-fields-section">
+            <div class="custom-fields-header">
+              <span class="detail-label">Campi personalizzati</span>
+              <button class="add-field-btn" type="button" onclick="addCustomField()"><i class="ri-add-line"></i> Aggiungi campo</button>
+            </div>
+            <div id="custom-fields-list"></div>
+          </div>
         </div>
 
         <div class="app-io-box">
