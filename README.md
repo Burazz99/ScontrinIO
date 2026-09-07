@@ -38,7 +38,7 @@
 ### Installazione
 1. Clona la repository:
    ```bash
-   git clone https://github.com/username/scontrinio.git
+   git clone https://github.com/Burazz99/ScontrinIO.git
    cd scontrinio
    ```
 2. Installa le dipendenze:
