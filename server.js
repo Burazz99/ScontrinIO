@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const express = require('express');
 const PDFDocument = require('pdfkit');
@@ -11,6 +11,7 @@ const ioClient = require('./lib/ioClient');
 const { richiedeApiKey } = require('./lib/auth');
 const receiptLinks = require('./lib/receiptLinks');
 const validation = require('./lib/validation');
+const { avviaPuliziaPeriodica } = require('./lib/cleanup');
 
 const app = express();
 app.use(express.json({ limit: '50kb' })); // limite dimensione payload JSON, difesa base anti-DoS
@@ -18,9 +19,16 @@ app.use(express.json({ limit: '50kb' })); // limite dimensione payload JSON, dif
 // --- Rate limiting: difesa di base contro flood e scanner automatici ---
 // Nota: store in memoria del processo, va bene per un singolo processo/PoC;
 // con più istanze in produzione andrebbe centralizzato (es. Redis).
+// I massimi sono sovrascrivibili via .env (RATE_LIMIT_*): utile per demo/test
+// di carico, e per i test automatici che emettono molti scontrini di fila.
+function limiteDaEnv(nomeVariabile, valoreDefault) {
+  const n = parseInt(process.env[nomeVariabile], 10);
+  return Number.isInteger(n) && n > 0 ? n : valoreDefault;
+}
+
 const limiteGlobale = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 minuti
-  max: 300,
+  max: limiteDaEnv('RATE_LIMIT_GLOBALE_MAX', 300),
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: 'Troppe richieste da questo indirizzo IP, riprova tra qualche minuto' }
@@ -36,7 +44,7 @@ app.use(limiteGlobale);
 function creaLimiteEmissione() {
   return rateLimit({
     windowMs: 60 * 1000, // 1 minuto
-    max: 20,
+    max: limiteDaEnv('RATE_LIMIT_EMISSIONE_MAX', 20),
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, error: 'Troppe emissioni di scontrini in poco tempo, riprova tra qualche secondo' }
@@ -47,7 +55,7 @@ const limiteEmissioneRT = creaLimiteEmissione();
 
 const limiteDownloadPdf = rateLimit({
   windowMs: 60 * 1000,
-  max: 60,
+  max: limiteDaEnv('RATE_LIMIT_DOWNLOAD_MAX', 60),
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: 'Troppi download in poco tempo, riprova tra qualche secondo' }
@@ -64,7 +72,7 @@ app.get(['/', '/index.html'], (req, res) => {
   res.type('html').send(iniettato);
 });
 
-app.use(express.static('public')); // Serve la cartella "public" (asset statici, PDF)
+app.use(express.static(path.join(__dirname, 'public'))); // asset statici (CSS/JS della cassa)
 
 const PORT = process.env.PORT || 3000;
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -73,7 +81,11 @@ const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 // e in modo permanente): stanno in una cartella privata e vengono serviti
 // solo tramite /receipts/:token, con link firmati e a scadenza (vedi
 // lib/receiptLinks.js).
-const RECEIPTS_DIR = path.join(__dirname, 'private', 'receipts');
+// RECEIPTS_DIR è sovrascrivibile via .env (utile per i test automatici, che
+// non devono scrivere nella cartella vera del progetto).
+const RECEIPTS_DIR = process.env.RECEIPTS_DIR
+  ? path.resolve(process.env.RECEIPTS_DIR)
+  : path.join(__dirname, 'private', 'receipts');
 fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
 
 // --- 1. FUNZIONE PER GENERARE IL PDF DELLO SCONTRINO ---
@@ -424,8 +436,14 @@ app.post('/api/rt/notifica-chiusura', limiteEmissioneRT, richiedeApiKey('RT_API_
       return res.status(400).json({ success: false, error: 'Payload XML mancante o Content-Type errato (attesi application/xml o text/xml)' });
     }
 
-    const parsed = await xml2js.parseStringPromise(xmlBody, { explicitArray: false, trim: true });
-    const chiusura = parsed.ChiusuraScontrino;
+    // Un XML malformato è un errore del chiamante (400), non un guasto del server (500)
+    let parsed;
+    try {
+      parsed = await xml2js.parseStringPromise(xmlBody, { explicitArray: false, trim: true });
+    } catch (erroreParsing) {
+      return res.status(400).json({ success: false, error: 'XML non valido: impossibile interpretare il payload' });
+    }
+    const chiusura = parsed && parsed.ChiusuraScontrino;
     if (!chiusura) {
       return res.status(400).json({ success: false, error: 'Struttura XML non riconosciuta: elemento root <ChiusuraScontrino> mancante' });
     }
@@ -579,8 +597,11 @@ app.get('/api/io/messaggi/:cf/:id', richiedeApiKey('POS_API_KEY'), async (req, r
 });
 
 
-// Avvio del server
-app.listen(PORT, () => {
+// Avvio del server, solo se il file viene lanciato direttamente (npm start).
+// Quando viene importato (es. dai test con supertest) esporta soltanto "app",
+// senza aprire porte né avviare timer.
+function avviaServer() {
+  return app.listen(PORT, () => {
   console.log(`✅ Sistema POS e Server avviati!`);
   console.log(`👉 Apri il browser all'indirizzo: ${BASE_URL}`);
   console.log(
@@ -597,4 +618,18 @@ app.listen(PORT, () => {
   if (!process.env.RECEIPT_LINK_SECRET) {
     console.warn('⚠️  RECEIPT_LINK_SECRET non impostata in .env: la generazione dei link ai PDF fallirà (500) finché non viene configurata');
   }
-});
+
+  // Pulizia periodica dei PDF scaduti: il file viene tenuto per la durata del
+  // link + 1 ora di margine (RECEIPT_RETENTION_SECONDS per cambiarlo).
+  const conservazioneSecondi = parseInt(process.env.RECEIPT_RETENTION_SECONDS, 10) > 0
+    ? parseInt(process.env.RECEIPT_RETENTION_SECONDS, 10)
+    : receiptLinks.TTL_SECONDS_DEFAULT + 3600;
+  avviaPuliziaPeriodica(RECEIPTS_DIR, conservazioneSecondi);
+  });
+}
+
+if (require.main === module) {
+  avviaServer();
+}
+
+module.exports = app;

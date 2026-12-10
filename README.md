@@ -2,6 +2,16 @@
 
 **ScontrinIO** è un sistema integrato B2C ideato per eliminare la stampa dello scontrino su carta termica, consentendo l'invio istantaneo del **Documento Commerciale Digitale** direttamente sull'**App IO** del cittadino tramite il suo **Codice Fiscale** (o scansione della Tessera Sanitaria / QR Code).
 
+<!-- Badge CI: sostituisci UTENTE/REPO con i tuoi e rimuovi questo commento
+[![CI](https://github.com/UTENTE/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/UTENTE/REPO/actions/workflows/ci.yml)
+-->
+
+## 📸 Anteprima
+
+| Interfaccia cassa | Documento commerciale (PDF) |
+|---|---|
+| ![Interfaccia cassa](docs/screenshots/cassa.png) | ![PDF scontrino](docs/screenshots/scontrino.png) |
+
 ---
 
 ## 🌟 Caratteristiche Principali
@@ -32,13 +42,13 @@
 ## ⚙️ Requisiti e Installazione
 
 ### Requisiti
-- **Node.js**: >= 18.x
+- **Node.js**: >= 20.x
 - **API Key Sandbox App IO**: Ottenibile tramite la [Developer Portal PagoPA](https://developer.pagopa.it/)
 
 ### Installazione
 1. Clona la repository:
    ```bash
-   git clone https://github.com/Burazz99/ScontrinIO.git
+   git clone https://github.com/username/scontrinio.git
    cd scontrinio
    ```
 2. Installa le dipendenze:
@@ -64,6 +74,8 @@
    RECEIPT_LINK_SECRET=<chiave generata 3>
    RECEIPT_LINK_TTL_SECONDS=86400
    ```
+   Altre variabili opzionali (rate limit, retry verso App IO, pulizia PDF) sono documentate in `.env.example`.
+
    `POS_API_KEY`, `RT_API_KEY` e `RECEIPT_LINK_SECRET` sono obbligatorie: senza `IO_API_KEY` il server parte comunque in modalità simulazione, ma senza le altre tre gli endpoint corrispondenti restano bloccati (500) per sicurezza.
 4. Avvia il server di sviluppo:
    ```bash
@@ -100,10 +112,28 @@ Nella cartella `test/` trovi tutti gli scenari già pronti (emissione, autentica
 
 In entrambi i casi, aggiorna le variabili in cima (`posApiKey`, `rtApiKey`) con le chiavi che hai messo nel tuo `.env`.
 
-C'è anche una suite di **36 test automatici** (Jest) sulla logica di validazione e sui link firmati ai PDF:
+C'è anche una suite di **155 test automatici** (Jest, supertest, nock) che copre validazione, link firmati, tutte le rotte HTTP, il client App IO (retry inclusi), la pulizia dei PDF e il mascheramento del Codice Fiscale nei log:
 ```bash
 npm test
 ```
+
+---
+
+## 🔒 Sicurezza e limiti noti
+
+Questo è un **proof of concept**: non usarlo in produzione così com'è.
+
+- **La chiave della cassa (`POS_API_KEY`) è visibile nel browser**: il server la inietta in `index.html`, quindi chiunque apra la pagina può leggerla. Per un uso reale servono login e autenticazione per operatore, con la UI dietro rete protetta o VPN.
+- **Formato XML dei Registratori Telematici**: il webhook `/api/rt/notifica-chiusura` accetta un XML semplificato, non il tracciato di un produttore reale (Epson, Custom, RCH, Zucchetti...). L'adattamento dipende dal modello scelto.
+- **Retry verso App IO**: si riprova solo su 429, 503 ed errori di connessione. Timeout e altri 5xx non vengono ritentati di proposito, perché `POST /messages` non è idempotente e si rischierebbe di notificare due volte lo stesso scontrino.
+- **Privacy**: i Codici Fiscali nei log sono mascherati e i PDF scaduti vengono cancellati periodicamente.
+- Per segnalare una vulnerabilità vedi [SECURITY.md](SECURITY.md).
+
+---
+
+## 🤝 Contribuire
+
+Leggi [CONTRIBUTING.md](CONTRIBUTING.md). L'aiuto più prezioso: esperienza con un Registratore Telematico reale.
 
 ---
 

@@ -229,15 +229,25 @@ Prova a inviare un Codice Fiscale palesemente sbagliato, un prezzo negativo o en
 
 ## 12. Test automatici (Jest)
 
-Oltre alla collection manuale in `test/` (curl-friendly, `.http`/Postman), c'è una suite di 36 test automatici su `lib/validation.js` e `lib/receiptLinks.js` — le due parti più facili da testare in isolamento, senza bisogno di mock esterni (App IO, filesystem).
+Suite di 155 test in 6 suite:
+
+- `test/unit/` — validazione, link firmati, mascheramento CF (`lib/privacy.js`), pulizia PDF (`lib/cleanup.js`)
+- `test/integration/server.test.js` — tutte le rotte con **supertest** (UI, auth, emissione, validazione, webhook RT, link ai PDF, diagnostica, rate limiting)
+- `test/integration/ioClient.test.js` — client App IO con **nock@13** (nock 15 è solo ESM e non funziona con Jest su Node 22)
+- `test/helpers/loadApp.js` — resetta i moduli, imposta env di test e una cartella PDF temporanea, così ogni test parte pulito. `server.js` esporta `app` e fa `listen` solo se eseguito direttamente.
 
 ```bash
 npm test
 ```
 
-Copre: formati di Codice Fiscale/Partita IVA validi e invalidi, tutti i limiti del carrello (prezzo, quantità, lunghezza nome, numero di articoli), generazione/verifica dei token firmati (scadenza, firma manomessa, path traversal nel filename, assenza di `RECEIPT_LINK_SECRET`).
+La CI (`.github/workflows/ci.yml`) lancia gli stessi test su Node 20 e 22.
 
-**Cosa NON è coperto da test automatici** (testato solo manualmente, vedi sezioni 8-11): le chiamate reali a `lib/ioClient.js` (serve un mock HTTP o le credenziali sandbox), il rate limiting (richiede il tempo reale che passa), e i flussi end-to-end su `server.js`. Se si continua il progetto, questi sono i prossimi candidati per test automatici (es. con `supertest` per le rotte Express e `nock` per mockare le chiamate a App IO).
+## 12b. Retry verso App IO, pulizia PDF, privacy nei log
+
+- **Retry** (`lib/ioClient.js`): `IO_MAX_RETRIES` (default 2) con backoff esponenziale da `IO_RETRY_BASE_MS`, rispettando `Retry-After` (tetto 10 s). Solo 429, 503 ed errori di connessione (`ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN`). Niente retry su timeout e altri 5xx: `POST /messages` non è idempotente, rischio di doppia notifica.
+- **Pulizia** (`lib/cleanup.js`): all'avvio e ogni ora cancella i PDF più vecchi di `RECEIPT_RETENTION_SECONDS` (default TTL link + 1 ora). Cartella configurabile con `RECEIPTS_DIR`.
+- **Privacy**: il Codice Fiscale nei log è mascherato (`RSS************U`).
+- **XML malformato** sul webhook RT: ora risponde 400 invece di 500.
 
 ## 13. Personalizzazione dello scontrino (aliquote IVA, pagamento, campi liberi)
 

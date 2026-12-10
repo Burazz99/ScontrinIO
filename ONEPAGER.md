@@ -20,7 +20,7 @@ Un PoC funzionante in Node/Express, con parti che di solito in un PoC restano "d
 - **Autenticazione** via API key su tutte le rotte sensibili, chiavi separate per cassa e webhook RT
 - **Link ai PDF firmati e a scadenza** (HMAC, niente file pubblici permanenti)
 - **Rate limiting** e **validazione input** (Codice Fiscale, Partita IVA, carrello) su tutti gli endpoint
-- **36 test automatici** (Jest) sulla logica di validazione e sui link firmati
+- **155 test automatici** (Jest): validazione, link firmati, route HTTP (supertest) e client App IO (nock)
 - Documentazione tecnica completa in `HANDOFF.md` (architettura, come avviare tutto, cosa è stato deciso e perché)
 
 ## Cosa manca (onestamente)
@@ -41,7 +41,7 @@ npm install
 cp .env.example .env   # genera POS_API_KEY, RT_API_KEY, RECEIPT_LINK_SECRET con:
                         # node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 npm start
-npm test                # 36 test automatici
+npm test                # 155 test automatici
 ```
 Apri `http://localhost:3000`, emetti uno scontrino, guarda il PDF scaricarsi tramite link firmato. Tutti i dettagli in `README.md` e `HANDOFF.md`.
 
