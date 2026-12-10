@@ -6,8 +6,7 @@ ScontrinIO è un proof of concept e **non è pronto per la produzione**. I limit
 
 Per favore **non aprire una issue pubblica** per problemi di sicurezza.
 
-- Usa la funzione "Report a vulnerability" della scheda *Security* di questo repository GitHub (Private vulnerability reporting), oppure
-- scrivi al maintainer: `[INSERISCI QUI LA TUA EMAIL]`
+- Usa la funzione "Report a vulnerability" della scheda *Security* di questo repository GitHub (Private vulnerability reporting)
 
 Indica cosa hai trovato, come riprodurlo e l'impatto che ritieni possibile. Si cerca di rispondere entro qualche giorno; trattandosi di un progetto volontario non ci sono garanzie di tempi.
 
